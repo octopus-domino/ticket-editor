@@ -13,12 +13,17 @@ import type {
   JourneyStatus,
 } from '../domain/definitions';
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const authenticated = path.startsWith('/api/publications') || !!getHttpSession().token();
+  const publicService = path === '/api/routing/v1/road' || path.startsWith('/api/walks/v1/');
+  const authenticated = !publicService && (path.startsWith('/api/publications') || !!getHttpSession().token());
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (publicService) headers.delete('Authorization');
   const response = await (authenticated ? authFetch : publicFetch)(
     authenticated ? path : `${API_BASE}${path}`,
     {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init.headers },
+      ...(publicService ? { credentials: 'omit' } : {}),
+      headers,
     },
   );
   if (!response.ok) {

@@ -203,8 +203,10 @@ export class TripAccountSaveError extends Error {
   constructor(readonly status: number) { super(String(status)); }
 }
 
+const tripsPath = '/api/routing/v1/trips';
+
 export async function saveTripToAccount(draft: LocalTripDraft, title: string, connections?: PlannedConnection[]) {
-  const response = await authFetch(`/api/trips/${encodeURIComponent(draft.id)}`, {
+  const response = await authFetch(`${tripsPath}/${encodeURIComponent(draft.id)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(tripPayload(draft, title, connections)),
   });
@@ -214,13 +216,13 @@ export async function saveTripToAccount(draft: LocalTripDraft, title: string, co
 export type AccountTrip = ReturnType<typeof tripPayload>;
 
 export async function openAccountTrip(id: string, signal: AbortSignal): Promise<AccountTrip> {
-  const response = await authFetch(`/api/trips/${encodeURIComponent(id)}`, { signal });
+  const response = await authFetch(`${tripsPath}/${encodeURIComponent(id)}`, { signal });
   if (!response.ok) throw new Error(String(response.status));
   return response.json() as Promise<AccountTrip>;
 }
 
 export async function updateAccountTrip(trip: AccountTrip): Promise<AccountTrip> {
-  const response = await authFetch(`/api/trips/${encodeURIComponent(trip.id)}`, {
+  const response = await authFetch(`${tripsPath}/${encodeURIComponent(trip.id)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trip),
   });
   if (!response.ok) throw new Error(String(response.status));

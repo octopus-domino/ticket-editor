@@ -14,7 +14,7 @@ for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 880 });
     await page.addInitScript(() => localStorage.setItem('codoc:language', 'en'));
     await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
-    await page.route('**/api/journeys/routes/addresses?**', route => route.fulfill({ json: [] }));
+    await page.route('**/api/walks/v1/addresses?**', route => route.fulfill({ json: [] }));
     await page.goto('/start/tours?planner=v2', { waitUntil: 'domcontentloaded' });
     const planner = page.getByRole('region', { name: 'Travel planner' });
     await expect(planner).toHaveAttribute('data-planner-v2', 'true');
@@ -55,12 +55,12 @@ test('shows a road-based optimization preview before apply and undo', async ({ p
   const cities = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
   const coordinates = [37.60, 37.61, 37.62, 37.63];
   await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
-  await page.route('**/api/journeys/routes/addresses?**', route => {
+  await page.route('**/api/walks/v1/addresses?**', route => {
     const label = new URL(route.request().url()).searchParams.get('q') ?? '';
     const index = cities.indexOf(label);
     return route.fulfill({ json: index < 0 ? [] : [{ label, longitude: coordinates[index], latitude: 55.75 }] });
   });
-  await page.route('**/api/journeys/routes/road', route => {
+  await page.route('**/api/routing/v1/road', route => {
     const { start, end, mode } = route.request().postDataJSON() as {
       start: { longitude: number; latitude: number }; end: { longitude: number; latitude: number }; mode: string;
     };
@@ -96,7 +96,7 @@ test('recovers an offline draft and saves the revised trip when online', async (
   test.setTimeout(75_000);
   await page.addInitScript(() => localStorage.setItem('codoc:language', 'en'));
   await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
-  await page.route('**/api/trips/*', route => {
+  await page.route('**/api/routing/v1/trips/*', route => {
     if (route.request().method() !== 'PUT') return route.fallback();
     return route.fulfill({ json: route.request().postDataJSON() });
   });
@@ -110,7 +110,7 @@ test('recovers an offline draft and saves the revised trip when online', async (
   await context.setOffline(false);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(planner.getByLabel('Trip name')).toHaveValue('Offline winter trip');
-  const accountPut = page.waitForRequest(request => request.method() === 'PUT' && request.url().includes('/api/trips/'));
+  const accountPut = page.waitForRequest(request => request.method() === 'PUT' && request.url().includes('/api/routing/v1/trips/'));
   await planner.getByRole('button', { name: 'Save trip to account' }).click();
   expect((await accountPut).postDataJSON()).toMatchObject({ title: 'Offline winter trip' });
   await expect(planner.getByRole('link', { name: 'Open account trip' })).toBeVisible();

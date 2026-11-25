@@ -8,6 +8,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // Локальный backend. Если Spring Boot в IntelliJ запущен на другом порту,
 // переопределите через VITE_BACKEND_URL=http://localhost:8081 npm run dev
 const BACKEND_URL = process.env.VITE_BACKEND_URL || 'http://localhost:8080';
+const ROUTING_URL = process.env.ROUTING_SERVICE_URL || 'http://127.0.0.1:8093';
 
 export default defineConfig({
   base: process.env.VITE_BASE_URL || '/',
@@ -37,9 +38,15 @@ export default defineConfig({
         target: process.env.PRIVATE_JOURNEY_DEV_URL || 'http://127.0.0.1:5174',
         changeOrigin: true,
       },
-      // Все API-запросы → Spring Boot.
-      // Браузер видит один origin (localhost:5173) → cookie работают
-      // без SameSite=None и Secure.
+      '/api/routing/': {
+        target: ROUTING_URL,
+        changeOrigin: true,
+      },
+      '/api/walks/': {
+        target: ROUTING_URL,
+        changeOrigin: true,
+      },
+      // Vite keeps document requests and authentication on the browser's origin.
       '/api': {
         target: BACKEND_URL,
         changeOrigin: true,

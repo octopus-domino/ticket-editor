@@ -38,7 +38,7 @@ async function mockApi(page: Page) {
         },
       });
     }
-    if (url.pathname === '/api/journeys/routes/addresses')
+    if (url.pathname === '/api/walks/v1/addresses')
       return route.fulfill({
         json: [
           {
@@ -50,8 +50,8 @@ async function mockApi(page: Page) {
           },
         ],
       });
-    if (url.pathname === '/api/journeys/routes/places') return route.fulfill({ json: { available: false, places: [] } });
-    if (url.pathname === '/api/journeys/routes/road') return route.fulfill({ json: {
+    if (url.pathname === '/api/walks/v1/places') return route.fulfill({ json: { available: false, places: [] } });
+    if (url.pathname === '/api/routing/v1/road') return route.fulfill({ json: {
       coordinates: [[13.4, 52.5], [13.41, 52.48], [13.4, 52.4]], durationSeconds: 600, distanceMeters: 12000,
     } });
     if (url.pathname === '/api/journeys/media' && method === 'POST') {
@@ -86,7 +86,7 @@ test('a phone chooses a route point on the map when address search is unavailabl
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApi(page);
   let searches = 0;
-  await page.route('**/api/journeys/routes/addresses?*', route => { searches++; return route.fulfill({ status: 503, json: {} }); });
+  await page.route('**/api/walks/v1/addresses?*', route => { searches++; return route.fulfill({ status: 503, json: {} }); });
   await page.goto('/start/tours');
   const stops = page.locator('.route-stops > li');
   await stops.first().getByRole('button', { name: 'Choose on map', exact: true }).click();

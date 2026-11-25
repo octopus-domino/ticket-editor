@@ -80,7 +80,7 @@ describe('account trip', () => {
     expect(authFetch).not.toHaveBeenCalled();
     vi.mocked(authFetch).mockResolvedValue(new Response(JSON.stringify(payload)));
     await saveTripToAccount(draft, 'Winter trip');
-    expect(authFetch).toHaveBeenCalledWith('/api/trips/first-trip', expect.objectContaining({
+    expect(authFetch).toHaveBeenCalledWith('/api/routing/v1/trips/first-trip', expect.objectContaining({
       body: JSON.stringify(payload), method: 'PUT',
     }));
   });

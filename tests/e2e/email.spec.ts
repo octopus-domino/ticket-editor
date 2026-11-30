@@ -4,6 +4,7 @@ import { openToolbarDetails } from './helpers/toolbar';
 test('email shows partial failures, safely retries and confirms SMTP acceptance', async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem('codoc:language', 'ru'));
   const sends: { requestId: string; items: { to: string }[] }[] = [];
   const schema = { id: 'S', name: 'Поля', fields: [], createdAt: '', updatedAt: '' };
   const slide = {
@@ -57,7 +58,7 @@ test('email shows partial failures, safely retries and confirms SMTP acceptance'
     }
     return json([]);
   });
-  await page.goto('/app/templates/T/edit');
+  await page.goto('/app/templates/T/edit', { waitUntil: 'domcontentloaded' });
   const menu = await openToolbarDetails(page);
   await menu.getByRole('button', { name: '📧 Email-превью', exact: true }).click();
   await page

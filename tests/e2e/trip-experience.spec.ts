@@ -37,7 +37,7 @@ test('keeps a walk on the receiving city and retains the draft when starting a n
       coordinates: [[start.longitude, start.latitude], [end.longitude, end.latitude]] } });
   });
   await page.route('**/private-journey/?*', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
-  await page.goto('/start/tours');
+  await page.goto('/start/tours', { waitUntil: 'domcontentloaded' });
   const workspace = page.locator('.trip-exp[data-mode="planner"]');
   const map = workspace.locator('.route-map');
   await workspace.locator('button[data-trip-day="2"]').click();
@@ -85,7 +85,7 @@ test('keeps a walk on the receiving city and retains the draft when starting a n
   await expect(workspace.getByRole('heading', { name: 'Where does your trip start?' })).toBeVisible();
   await expect(workspace.getByRole('button', { name: /Plan walk in Journey/ })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Save trip to account' })).toHaveCount(0);
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await workspace.getByText('Recent trip drafts', { exact: true }).click();
   await workspace.getByRole('button', { name: draft.title }).click();
   await workspace.locator('button[data-trip-day="2"]').click();
@@ -102,6 +102,10 @@ async function tripFixture(page: Page, source = draft): Promise<AccountTrip> {
 test.beforeEach(async ({ page }) => {
   test.skip(process.env.VITE_ENABLE_TRIP_PLANNER !== 'true', 'Requires the trip planner flag');
   await page.addInitScript(() => localStorage.setItem('codoc:language', 'en'));
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR98AAAAASUVORK5CYII=', 'base64'),
+  }));
 });
 
 for (const mode of ['owner', 'shared'] as const) {

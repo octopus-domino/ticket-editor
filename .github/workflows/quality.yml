@@ -15,4 +15,36 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - name: Reproduce default Editor E2E with failure annotations
+        shell: bash
+        run: |
+          set +e
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/editor-e2e.json" npm run e2e -- --reporter=line,json
+          result=$?
+          set -e
+          python3 - "$RUNNER_TEMP/editor-e2e.json" "$result" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          file = Path(sys.argv[1])
+          if not file.exists():
+              print("::error::Playwright exited without a JSON report")
+          else:
+              report = json.loads(file.read_text())
+              def message(value):
+                  value = re.sub(r"\x1b\[[0-9;]*m", "", value)
+                  value = re.sub(r"https?://[^\s]+", "[URL]", value)
+                  return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              def walk(suite):
+                  for child in suite.get("suites", []) + suite.get("specs", []):
+                      walk(child)
+                  for test in suite.get("tests", []):
+                      if test["status"] != "unexpected":
+                          continue
+                      err = test["results"][-1].get("error", {}).get("message", "")
+                      print("::error title=Editor E2E::" + message(suite.get("file", "") + ":" + str(suite.get("line", "")) + " " + suite.get("title", "") + "\n" + err[:550]))
+              walk(report)
+              print("::notice::" + str(report["stats"]))
+          PY
+          exit "$result"

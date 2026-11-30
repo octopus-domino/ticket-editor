@@ -13,15 +13,17 @@ import type {
   JourneyStatus,
 } from '../domain/definitions';
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  // Both public services have their own reverse proxies in Vite and Nginx.
-  const publicService = path.startsWith('/api/routing/') || path.startsWith('/api/walks/');
+  const publicService = path === '/api/routing/v1/road' || path.startsWith('/api/walks/v1/');
   const authenticated = !publicService && (path.startsWith('/api/publications') || !!getHttpSession().token());
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (publicService) headers.delete('Authorization');
   const response = await (authenticated ? authFetch : publicFetch)(
-    authenticated || publicService ? path : `${API_BASE}${path}`,
+    authenticated ? path : `${API_BASE}${path}`,
     {
       ...init,
       ...(publicService ? { credentials: 'omit' } : {}),
-      headers: { 'Content-Type': 'application/json', ...init.headers },
+      headers,
     },
   );
   if (!response.ok) {

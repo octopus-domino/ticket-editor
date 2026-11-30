@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { authFetch } from '@/shared/api/client';
 import { configureHttpSession } from '@/shared/api/session';
+import { journeyRequest } from '@/features/journeys/api/journeys';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -57,4 +58,26 @@ it('clears an expired session without retrying forever', async () => {
   expect((await authFetch('/api/templates')).status).toBe(401);
   expect(clear).toHaveBeenCalledTimes(1);
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('keeps route and walk lookups anonymous while retaining document authentication', async () => {
+  const refresh = vi.fn(async () => false);
+  configureHttpSession({ token: () => 'account-token', refresh, clear: vi.fn() });
+  const fetch = vi.fn(async (_input: unknown, _init: RequestInit) => new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+
+  await journeyRequest('/api/routing/v1/road', {
+    method: 'POST', credentials: 'include', headers: { Authorization: 'Bearer supplied-token' },
+  });
+  await journeyRequest('/api/walks/v1/addresses?q=Berlin');
+  await journeyRequest('/api/journeys/document');
+
+  const [road, walk, document] = fetch.mock.calls;
+  expect(road[1].credentials).toBe('omit');
+  expect(walk[1].credentials).toBe('omit');
+  expect(new Headers(road[1].headers).has('Authorization')).toBe(false);
+  expect(new Headers(walk[1].headers).has('Authorization')).toBe(false);
+  expect(document[1].credentials).toBe('include');
+  expect(new Headers(document[1].headers).get('Authorization')).toBe('Bearer account-token');
+  expect(refresh).not.toHaveBeenCalled();
 });

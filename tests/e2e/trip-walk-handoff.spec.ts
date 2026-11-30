@@ -214,6 +214,13 @@ test('plans from address suggestions and selects transport between the chosen ci
       ? [{ label: 'Moscow', latitude: 55.75, longitude: 37.62 }]
       : [{ label: 'Tver', latitude: 56.86, longitude: 35.91 }] });
   });
+  const roadRequests: unknown[] = [];
+  await page.route('**/api/routing/v1/road', route => {
+    roadRequests.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      coordinates: [[37.62, 55.75], [35.91, 56.86]], distanceMeters: 175_000, durationSeconds: 9_000,
+    } });
+  });
   await page.route('**/api/journeys/routes/places/trains/places?**', route => {
     const city = new URL(route.request().url()).searchParams.get('q');
     return route.fulfill({ json: [{ title: city, code: city === 'moscow' ? 'c213' : 'c14', region: '' }] });
@@ -254,6 +261,9 @@ test('plans from address suggestions and selects transport between the chosen ci
   await planner.getByLabel('End date').fill('2027-01-01');
   const connection = planner.getByRole('group', { name: 'Moscow → Tver' });
   await expect(connection.getByRole('button', { name: 'Car' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => roadRequests).toContainEqual({
+    start: { longitude: 37.62, latitude: 55.75 }, end: { longitude: 35.91, latitude: 56.86 }, mode: 'car',
+  });
   const pin = await map.locator('.leaflet-marker-icon').first().elementHandle();
   await connection.getByRole('button', { name: 'Train' }).click();
   const timetable = planner.locator('.trip-connection-timetable');

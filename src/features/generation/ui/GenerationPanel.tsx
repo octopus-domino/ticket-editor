@@ -102,6 +102,7 @@ export const GenerationPanel: React.FC = () => {
       validateGeneration({
         schema: activeSchema,
         bindings: resolveBindings(slides, docStore.getState().bindings),
+        slides,
         selectedModels: pickedModels.length > 0 ? pickedModels : activeModel ? [activeModel] : [],
         format,
         supportedFormats: [...SUPPORTED],

@@ -4,6 +4,7 @@ import type { DataModel } from '@/features/data-models/domain/DataModel';
 import { validateModel } from '@/features/data-models/domain/DataModelValidator';
 import type { Binding } from '@/features/bindings/domain/Binding';
 import { validateBindings } from '@/features/bindings/domain/BindingValidator';
+import type { Slide } from '@/shared/types';
 
 export interface GenerationIssue {
   readonly kind: 'schema' | 'binding' | 'model' | 'format';
@@ -13,6 +14,7 @@ export interface GenerationIssue {
 export interface GenerationInput {
   readonly schema: DataSchema | null;
   readonly bindings: readonly Binding[];
+  readonly slides?: readonly Slide[];
   readonly selectedModels: readonly DataModel[];
   readonly format: string;
   readonly supportedFormats: readonly string[];
@@ -25,7 +27,7 @@ export function validateGeneration(input: GenerationInput): GenerationIssue[] {
     issues.push({ kind: 'model', message: __tr("Выберите хотя бы один набор данных") });
 
   if (input.schema) {
-    const bindingIssues = validateBindings(input.bindings, input.schema);
+    const bindingIssues = validateBindings(input.bindings, input.schema, input.slides);
     for (const i of bindingIssues) {
       if (i.kind === 'missing' || i.kind === 'invalid-type') {
         issues.push({ kind: 'binding', message: i.message });

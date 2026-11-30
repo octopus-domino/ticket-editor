@@ -141,6 +141,7 @@ export const GenerationPage: React.FC = () => {
     return validateGeneration({
       schema: activeSchema,
       bindings,
+      slides: activeTemplate.slides,
       selectedModels: pickedModels,
       format,
       supportedFormats: [...SUPPORTED],

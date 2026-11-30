@@ -170,8 +170,6 @@ export const DataPanel: React.FC = () => {
     startCanvasDrag(e, {
       kind: 'array',
       path,
-      arrayName: path.split('.').pop(),
-      sampleCount: rows.length || 3,
       arrayChildren: Array.from(columns, ([name, type]) => ({ name, type })),
     });
   };

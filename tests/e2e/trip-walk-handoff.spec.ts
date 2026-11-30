@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
+import { photoFixtures } from './helpers/handoff-fixture';
 
 test('round-trips a trip with two cities, train, hotel and a Journey walk after a date review', async ({ page }) => {
   test.skip(process.env.VITE_ENABLE_TRIP_PLANNER_V2 !== 'true', 'Requires the date review in trip planner V2');
@@ -24,7 +25,8 @@ test('round-trips a trip with two cities, train, hotel and a Journey walk after 
   }));
   const accountWrites: { id: string; endDate: string; days: { date: string; walkingSections: unknown[] }[];
     accommodations: { name: string; checkIn: string; checkOut: string }[] }[] = [];
-  await page.route('**/api/trips/*', route => {
+  await page.route('**/api/routing/v1/trips/*', route => {
+    if (route.request().headers().authorization !== 'Bearer test') return route.fulfill({ status: 401, json: {} });
     if (route.request().method() === 'GET' && accountWrites.length) return route.fulfill({ json: accountWrites.at(-1) });
     if (route.request().method() !== 'PUT') return route.fallback();
     const body = route.request().postDataJSON() as typeof accountWrites[number];
@@ -50,7 +52,7 @@ test('round-trips a trip with two cities, train, hotel and a Journey walk after 
   await planner.getByLabel('Start date').fill('2026-12-31');
   await planner.getByLabel('End date').fill('2027-01-01');
   const city = planner.getByRole('combobox', { name: 'City', exact: true });
-  await page.route('**/api/journeys/routes/addresses?*', route => route.fulfill({ json: [] }));
+  await page.route('**/api/walks/v1/addresses?*', route => route.fulfill({ json: [] }));
   await city.fill('Petersburg');
   await city.press('Enter');
   await planner.getByRole('button', { name: 'Next day' }).click();
@@ -115,8 +117,8 @@ test('receives the finished walk from the built Journey application', async ({ p
   test.setTimeout(60_000);
   if (process.env.TRIP_MOBILE_VIEWPORT === 'true') await page.setViewportSize({ width: 390, height: 844 });
   const first = { id: 'first', name: 'Первый дом', lat: 59.94, lng: 30.27, source: 'manual',
-    categoryIds: ['historical-house'], facts: [], details: {} };
-  const second = { ...first, id: 'second', name: 'Второй дом', lng: 30.29 };
+    categoryIds: ['historical-house'], facts: [], details: { photos: ['File:Licensed.jpg'] } };
+  const second = { ...first, id: 'second', name: 'Второй дом', lng: 30.29, details: { photos: ['File:Unlicensed.jpg'] } };
   const geometry = [[first.lat, first.lng], [second.lat, second.lng]];
   const route = { geometry, legs: [{ fromIndex: 0, toIndex: 1, geometry, distanceMeters: 1200, durationSeconds: 900 }],
     totalDistanceMeters: 1200, totalDurationSeconds: 900 };
@@ -139,6 +141,15 @@ test('receives the finished walk from the built Journey application', async ({ p
     return match ? request.fulfill({ path: join(journey!, 'assets', match[1]) }) : request.fallback();
   });
   await page.route('**/api/journeys/**', request => request.fulfill({ json: { available: true, places: [] } }));
+  await photoFixtures(page);
+  await page.route('**/api/auth/refresh', route => route.fulfill({
+    json: { accessToken: 'test', user: { id: 'walk-owner', name: 'Walk owner', email: 'owner@example.invalid' } },
+  }));
+  let saved: unknown;
+  await page.route('**/api/routing/v1/trips**', route => {
+    if (['POST', 'PUT'].includes(route.request().method())) saved = route.request().postDataJSON();
+    return saved ? route.fulfill({ json: saved }) : route.fulfill({ status: 404 });
+  });
   await page.route('**/*.tile.openstreetmap.org/**', request => request.abort());
   await page.route('https://tiles.openfreemap.org/**', request => request.fulfill({
     json: { version: 8, sources: {}, layers: [{ id: 'base', type: 'background' }] },
@@ -148,7 +159,12 @@ test('receives the finished walk from the built Journey application', async ({ p
   await planner.getByLabel('Start date').fill('2026-12-31');
   await planner.getByLabel('End date').fill('2027-01-01');
   await planner.getByRole('button', { name: 'Next day' }).click();
-  await planner.getByRole('button', { name: 'Plan walk in Journey' }).click();
+  const openJourney = planner.getByRole('button', { name: 'Plan walk in Journey' });
+  await openJourney.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.private-walk-overlay')).toHaveCount(0);
+  await expect(openJourney).toBeFocused();
+  await openJourney.press('Enter');
   await expect.poll(async () => (await page.locator('dialog.private-walk-overlay iframe').boundingBox())?.height ?? 0)
     .toBeGreaterThan((page.viewportSize()?.height ?? 600) * .65);
   const frame = page.frameLocator('iframe[src^="/private-journey/"]');
@@ -156,22 +172,54 @@ test('receives the finished walk from the built Journey application', async ({ p
   const routePanel = frame.getByRole('button', { name: /📍 Маршрут/ });
   if (await routePanel.isVisible()) await routePanel.click();
   await frame.getByRole('button', { name: 'Включить в общий маршрут' }).click();
+  await frame.getByText('Точки прогулки и заметки', { exact: true }).click();
+  await frame.getByRole('textbox', { name: first.name }).fill('Meet by the door');
   await frame.getByRole('button', { name: 'Добавить в путешествие CoDoc' }).click();
   await planner.getByRole('button', { name: 'Use this walk' }).click();
   await expect(planner.getByText(first.name, { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('codoc/trip-planner/draft/v2')!).days['2']
-    .importedWalk.legs[0].coordinates)).toEqual([[first.lng, first.lat], [second.lng, second.lat]]);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('codoc/trip-planner/draft/v2') ?? 'null')
+    ?.days['2']?.importedWalk?.legs[0]?.coordinates)).toEqual([[first.lng, first.lat], [second.lng, second.lat]]);
+  await planner.getByRole('button', { name: 'Save trip to account' }).click();
+  await expect(planner.getByRole('link', { name: 'Open account trip' })).toBeVisible();
+  expect(saved).toMatchObject({ days: expect.arrayContaining([expect.objectContaining({
+    date: '2027-01-01',
+    segments: [expect.objectContaining({ title: first.name, walkId: draft.id, walkNote: 'Meet by the door',
+      photoCredits: [expect.objectContaining({ author: 'Fixture photographer', license: 'CC BY-SA 4.0' })] }),
+    expect.objectContaining({ title: second.name, photoRefs: [], photoCredits: [] })],
+  })]) });
+  await planner.getByRole('link', { name: 'Open account trip' }).click();
+  const day = page.getByRole('navigation', { name: 'Trip overview' }).getByRole('button', { name: /Jan 1, 2027/ });
+  await day.click();
+  const firstStop = page.locator('.trip-exp-itinerary').getByRole('button', { name: first.name, exact: true });
+  await firstStop.click();
+  await expect(page.getByText('Meet by the door', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fixture photographer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Rename places' }).click();
+  await page.getByLabel('Notes for this stop (optional)').fill('Meet by the courtyard');
+  await firstStop.locator('..').getByRole('button', { name: 'Apply' }).click();
+  await page.getByRole('button', { name: 'Save trip to account' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Trip saved to account.' })).toBeVisible();
+  await page.reload();
+  await firstStop.click();
+  await expect(page.getByText('Meet by the courtyard', { exact: true })).toBeVisible();
 });
 
 test('plans from address suggestions and selects transport between the chosen cities', async ({ page }) => {
   test.setTimeout(90_000);
   test.skip(process.env.VITE_ENABLE_TRIP_PLANNER !== 'true', 'Requires the trip planner flag');
   await page.addInitScript(() => localStorage.setItem('codoc:language', 'en'));
-  await page.route('**/api/journeys/routes/addresses?**', request => {
+  await page.route('**/api/walks/v1/addresses?**', request => {
     const query = new URL(request.request().url()).searchParams.get('q');
     return request.fulfill({ json: query === 'Mos'
       ? [{ label: 'Moscow', latitude: 55.75, longitude: 37.62 }]
       : [{ label: 'Tver', latitude: 56.86, longitude: 35.91 }] });
+  });
+  const roadRequests: unknown[] = [];
+  await page.route('**/api/routing/v1/road', route => {
+    roadRequests.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      coordinates: [[37.62, 55.75], [35.91, 56.86]], distanceMeters: 175_000, durationSeconds: 9_000,
+    } });
   });
   await page.route('**/api/journeys/routes/places/trains/places?**', route => {
     const city = new URL(route.request().url()).searchParams.get('q');
@@ -213,6 +261,9 @@ test('plans from address suggestions and selects transport between the chosen ci
   await planner.getByLabel('End date').fill('2027-01-01');
   const connection = planner.getByRole('group', { name: 'Moscow → Tver' });
   await expect(connection.getByRole('button', { name: 'Car' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => roadRequests).toContainEqual({
+    start: { longitude: 37.62, latitude: 55.75 }, end: { longitude: 35.91, latitude: 56.86 }, mode: 'car',
+  });
   const pin = await map.locator('.leaflet-marker-icon').first().elementHandle();
   await connection.getByRole('button', { name: 'Train' }).click();
   const timetable = planner.locator('.trip-connection-timetable');

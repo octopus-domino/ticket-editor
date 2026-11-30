@@ -23,20 +23,21 @@ const owner = { accessToken: 'test-token', user: { id: 'owner', name: 'Owner', e
 
 test('keeps a walk on the receiving city and retains the draft when starting a new trip', async ({ page }) => {
   test.skip(process.env.VITE_ENABLE_TRIP_PLANNER_V2 !== 'true', 'Requires the new planner');
+  test.setTimeout(45_000); // This scenario runs two planner sessions and an account save.
   await page.addInitScript(source => {
     if (window.top === window && !localStorage.getItem('codoc/trip-planner/draft/v2'))
       localStorage.setItem('codoc/trip-planner/draft/v2', JSON.stringify(source));
   }, draft);
   await page.route('**/api/auth/refresh', route => route.fulfill({ json: owner }));
   let roadRequests = 0;
-  await page.route('**/api/journeys/routes/road', route => {
+  await page.route('**/api/routing/v1/road', route => {
     roadRequests++;
     const { start, end } = route.request().postDataJSON();
     return route.fulfill({ json: { distanceMeters: 150_000, durationSeconds: 7200,
       coordinates: [[start.longitude, start.latitude], [end.longitude, end.latitude]] } });
   });
   await page.route('**/private-journey/?*', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
-  await page.goto('/start/tours');
+  await page.goto('/start/tours', { waitUntil: 'domcontentloaded' });
   const workspace = page.locator('.trip-exp[data-mode="planner"]');
   const map = workspace.locator('.route-map');
   await workspace.locator('button[data-trip-day="2"]').click();
@@ -59,6 +60,7 @@ test('keeps a walk on the receiving city and retains the draft when starting a n
     } }, location.origin);
   });
   await expect(workspace.getByText('Tver riverside walk', { exact: true })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Use this walk' }).click();
   await workspace.locator('button[data-trip-day="3"]').click();
   await expect(map.locator('[title="Yaroslavl"]')).toBeInViewport();
   await expect(map.locator('[title="Tver bridge"]')).toHaveCount(0);
@@ -70,8 +72,8 @@ test('keeps a walk on the receiving city and retains the draft when starting a n
   await workspace.locator('button[data-trip-day="2"]').click();
   await expect(map.locator('[title="Tver bridge"]')).toBeInViewport();
   expect(roadRequests).toBe(4);
-  await page.route('**/api/trips/visual-trip', route => route.fulfill({ json: {} }));
-  const requestPromise = page.waitForRequest(request => request.url().endsWith('/api/trips/visual-trip') && request.method() === 'PUT');
+  await page.route('**/api/routing/v1/trips/visual-trip', route => route.fulfill({ json: {} }));
+  const requestPromise = page.waitForRequest(request => request.url().endsWith('/api/routing/v1/trips/visual-trip') && request.method() === 'PUT');
   await workspace.getByRole('button', { name: 'Save trip to account' }).click();
   const saved = (await requestPromise).postDataJSON() as AccountTrip;
   expect(saved.days[1].note).toBe('Tver riverside walk');
@@ -83,7 +85,7 @@ test('keeps a walk on the receiving city and retains the draft when starting a n
   await expect(workspace.getByRole('heading', { name: 'Where does your trip start?' })).toBeVisible();
   await expect(workspace.getByRole('button', { name: /Plan walk in Journey/ })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Save trip to account' })).toHaveCount(0);
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await workspace.getByText('Recent trip drafts', { exact: true }).click();
   await workspace.getByRole('button', { name: draft.title }).click();
   await workspace.locator('button[data-trip-day="2"]').click();
@@ -100,6 +102,10 @@ async function tripFixture(page: Page, source = draft): Promise<AccountTrip> {
 test.beforeEach(async ({ page }) => {
   test.skip(process.env.VITE_ENABLE_TRIP_PLANNER !== 'true', 'Requires the trip planner flag');
   await page.addInitScript(() => localStorage.setItem('codoc:language', 'en'));
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR98AAAAASUVORK5CYII=', 'base64'),
+  }));
 });
 
 for (const mode of ['owner', 'shared'] as const) {
@@ -112,7 +118,7 @@ for (const mode of ['owner', 'shared'] as const) {
       { status: 401, json: {} }));
     await page.goto('/start/tours', { waitUntil: 'domcontentloaded' });
     const trip = await tripFixture(page);
-    await page.route('**/api/trips/**', route => {
+    await page.route('**/api/routing/v1/trips/**', route => {
       tripRequests.push(route.request().method());
       return route.fulfill({ json: trip });
     });
@@ -155,14 +161,14 @@ test('planner opens a selected day beside the same map and supports mobile plann
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
-  await page.route('**/api/journeys/routes/road', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('**/api/routing/v1/road', route => route.fulfill({ status: 503, json: {} }));
   await page.goto('/start/tours', { waitUntil: 'domcontentloaded' });
   const workspace = page.locator('.trip-exp[data-mode="planner"]');
   await expect(workspace.getByRole('heading', { name: 'Travel planner' })).toBeVisible();
   await expect(workspace.locator('.leaflet-tile-loaded').first()).toBeVisible({ timeout: 25_000 });
   await expect(workspace.locator('.leaflet-tile:not(.leaflet-tile-loaded)')).toHaveCount(0, { timeout: 25_000 });
   await page.screenshot({ path: testInfo.outputPath('planner-empty-desktop.png'), animations: 'disabled', fullPage: true });
-  await page.route('**/api/journeys/routes/addresses?**', route => route.fulfill({
+  await page.route('**/api/walks/v1/addresses?**', route => route.fulfill({
     json: [{ label: 'Saint Petersburg', latitude: 59.94, longitude: 30.34 }],
   }));
   await workspace.getByRole('combobox', { name: 'City' }).fill('Saint Petersburg');
@@ -261,7 +267,7 @@ test('renames one saved place without rewriting the rest of the account trip', a
   expected.days[0].segments.find(segment => segment.title === 'Theatre Square')!.title = 'Theatre Square, east entrance';
   let saved = original;
   const writes: AccountTrip[] = [];
-  await page.route('**/api/trips/visual-trip', route => {
+  await page.route('**/api/routing/v1/trips/visual-trip', route => {
     if (route.request().method() === 'PUT') {
       saved = route.request().postDataJSON() as AccountTrip;
       writes.push(saved);

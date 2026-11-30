@@ -99,6 +99,7 @@ test('stamp layers and properties stay within the modal beside the canvas', asyn
 test('selected data set opens its values and a schema field can be dragged onto the canvas', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1728, height: 960 });
   await account(page);
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -125,7 +126,6 @@ test('selected data set opens its values and a schema field can be dragged onto 
   );
   await page.goto('/app/editor/local?tab=data&schemaId=S');
   await expect(page.locator('.stage-wrap')).toBeVisible();
-  await page.locator('.canvas-dock').getByRole('button', { name: 'Properties', exact: true }).click();
   await expect(page.locator('.right-panel .mv-editor')).toBeVisible();
   const field = page.locator('.dp-field-chip').filter({ hasText: 'name' }).first();
   await expect(field).toBeVisible();

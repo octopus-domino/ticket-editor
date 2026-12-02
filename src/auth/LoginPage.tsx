@@ -7,9 +7,13 @@ import './auth.css';
 import { AuthProductAside } from './AuthProductAside';
 import { useAuthDestination } from './useAuthDestination';
 import { LanguageSwitcher } from '@/shared/i18n/LanguageSwitcher';
+import { useLegalLinks } from '@/shared/legal/hooks';
+import { useLegalCopy } from '@/shared/legal/copy';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const legalVisible = useLegalLinks();
+  const legalCopy = useLegalCopy();
   const { destination, suffix, rememberOAuthDestination } = useAuthDestination();
   const offline = useStore(authStore, (s) => s.offline);
 
@@ -50,7 +54,7 @@ export const LoginPage: React.FC = () => {
             {__tr('Continue without registration')}
           </button>
           <p>
-            {__tr(
+            {legalVisible ? legalCopy['Use CoDoc'] : __tr(
               'Free to use. Guest work stays in this browser tab session and is never saved to the server.',
             )}
           </p>

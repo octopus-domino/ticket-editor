@@ -1,6 +1,7 @@
 import { getHttpSession } from './session';
 import { t } from '@/shared/i18n/core';
-import { isGuest } from '@/shared/session/guest';
+import { guestRead, guestRemove, isGuest } from '@/shared/session/guest';
+import { permitGuestAuthorAction } from '@/shared/session/guestAuthorGuard';
 import { guestApi,guestGenerationBody } from './guestApi';
 import { describeApiFailure } from './businessErrors';
 import { resolveApiBase } from './resolveApiBase';
@@ -29,9 +30,39 @@ export async function authFetch(
 ): Promise<Response> {
   if(isGuest()){
     const guestUrl=new URL(String(input),window.location.origin);
-    if(guestUrl.pathname.startsWith('/api/export/')||guestUrl.pathname.startsWith('/api/recognition')||['/api/generate/sync','/api/generate/preview'].includes(guestUrl.pathname)){
+    const renderOrRecognize = guestUrl.pathname.startsWith('/api/export/') ||
+      guestUrl.pathname.startsWith('/api/recognition') ||
+      ['/api/generate/sync', '/api/generate/preview'].includes(guestUrl.pathname);
+    const method = (init.method ?? 'GET').toUpperCase();
+    // Background saves preserve an open local draft even when the proof expires.
+    const checkpoint = method === 'PUT' && /^\/api\/workspace\/documents\/[^/]+\/content$/u.test(guestUrl.pathname);
+    const localAuthorAction = !checkpoint && (method === 'POST' || method === 'PUT') &&
+      /^\/api\/(?:templates|schemas|data-models|workspace\/(?:documents|folders))(?:\/|$)/u.test(guestUrl.pathname);
+    const declined = () => Response.json({
+      code: 'LEGAL_ACCEPTANCE_REQUIRED', error: t('Action unavailable'),
+    }, { status: 409 });
+
+    const serverAuthorAction = renderOrRecognize && method === 'POST';
+    if ((serverAuthorAction || localAuthorAction) && !await permitGuestAuthorAction(localAuthorAction)) return declined();
+    if (renderOrRecognize) {
       const body=guestUrl.pathname.startsWith('/api/generate/')?JSON.stringify(guestGenerationBody(String(init.body))):init.body;
-      return fetch(API_BASE+guestUrl.pathname.replace('/api/','/api/guest/')+guestUrl.search,{...init,body,credentials:'omit',headers:{'Content-Type':'application/json'},signal:init.signal??AbortSignal.timeout(60000)}).then(describeApiFailure);
+      const request = () => {
+        const headers = new Headers({ 'Content-Type': 'application/json' });
+        const proof = guestRead('legal-proof');
+        if (proof) headers.set('X-CoDoc-Guest-Legal', proof);
+        return fetch(API_BASE + guestUrl.pathname.replace('/api/', '/api/guest/') + guestUrl.search,
+          { ...init, body, credentials: 'omit', headers, signal: init.signal ?? AbortSignal.timeout(60_000) });
+      };
+      const response = await request();
+      if (response.status === 400 || response.status === 409) {
+        const error = await response.clone().json().catch(() => undefined);
+        if (error?.code === 'LEGAL_VERSION_CHANGED' || error?.code === 'LEGAL_ACCEPTANCE_REQUIRED') {
+          guestRemove('legal-proof');
+          if (await permitGuestAuthorAction() && guestRead('legal-proof'))
+            return describeApiFailure(await request());
+        }
+      }
+      return describeApiFailure(response);
     }
     return guestApi(guestUrl,init);
   }

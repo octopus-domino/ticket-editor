@@ -1,0 +1,62 @@
+.legal-page {
+  width: min(100% - 2rem, 76ch);
+  margin: 0 auto;
+  padding: clamp(1.25rem, 5vw, 3rem) 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.legal-page h1, .legal-page h2 { line-height: 1.25; }
+.legal-page h2 { margin-top: 1.7em; }
+.legal-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.legal-page a, .legal-consent a { text-decoration: underline; text-underline-offset: .15em; }
+.legal-page :focus-visible, .legal-consent :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.legal-table { max-width: 100%; }
+.legal-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.legal-table th, .legal-table td { border-bottom: 1px solid currentColor; padding: .5rem; text-align: start; vertical-align: top; }
+.legal-preview { border-inline-start: .25rem solid currentColor; padding-inline-start: 1rem; font-weight: 600; }
+.legal-consent { display: grid; gap: .65rem; line-height: 1.5; margin: 1rem 0; }
+.legal-consent label { display: flex; align-items: flex-start; gap: .55rem; }
+.legal-consent input { flex: 0 0 auto; margin-block-start: .3em; }
+.legal-consent button { justify-self: start; }
+.legal-notice { padding: .65rem 1rem; border: 1px solid currentColor; }
+.legal-dialog { max-width: min(calc(100vw - 2rem), 42rem); padding: 1.25rem; }
+.legal-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.legal-dialog form { margin-top: 1rem; }
+.legal-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.legal-options article { border: 1px solid currentColor; border-radius: .6rem; padding: .8rem 1rem; }
+.legal-options h2 { margin-block: 0 .4rem; font-size: 1.15rem; }
+.legal-page details { margin: .6rem 0; }
+
+.legal-site-header, .legal-site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: 1.25rem 0;
+  border-block-end: 1px solid var(--border, #b2becd);
+}
+.legal-site-footer { border-block-start: 1px solid var(--border, #b2becd); border-block-end: 0; }
+.legal-site-header :focus-visible, .legal-site-footer :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.legal-brand { font-size: 1.3rem; font-weight: 750; color: inherit; text-decoration: none; }
+.legal-page-wide { width: min(100% - 2rem, 70rem); }
+.legal-page-wide > article, .legal-page-wide > div[lang] { max-width: 76ch; }
+.legal-page-wide .legal-options { max-width: none; }
+.legal-page h1 { font-size: clamp(1.8rem, 4vw, 2.85rem); }
+.legal-edition { font-size: .9rem; }
+.legal-options article, .legal-account {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #b2becd);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.legal-options article p { margin-block-end: 0; }
+.legal-account h2 { margin-block-start: 0; }
+.legal-registration-copy {
+  padding: .8rem 1rem;
+  border-inline-start: .2rem solid var(--accent, #4058ae);
+  background: var(--surface, #fff);
+}
+.legal-registration-copy p { margin-block: 0 .45rem; }

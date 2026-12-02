@@ -130,9 +130,9 @@ export class AuthStore extends SimpleStore<AuthState> {
     }
   }
 
-  async register(email: string, password: string, name?: string): Promise<void> {
+  async register(...args: Parameters<typeof authApi.register>): Promise<void> {
     try {
-      const data = await authApi.register(email, password, name);
+      const data = await authApi.register(...args);
       this.setSession(data.accessToken, data.user);
     } catch (e) {
       this.setState((s) => ({ ...s, error: (e as Error).message }));

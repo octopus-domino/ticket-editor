@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
+import { publishedLegalPages } from './legal-release.mjs';
 
 const root = new URL('../dist/', import.meta.url);
 const appShell = await readFile(new URL('app.html', root), 'utf8');
@@ -11,11 +12,13 @@ const sitemap = await readFile(new URL('sitemap.xml', root), 'utf8');
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]));
 const registry = await createServer({ server: { middlewareMode: true }, appType: 'custom', mode: 'production' });
 const builderHref = `${registry.config.base}sites/new`;
-let expectedPaths;
+let expectedPaths; let approved;
 try {
   const { SEARCH_PAGES } = await registry.ssrLoadModule('/src/marketing/searchPages.ts');
   const { JOURNEY_PAGES } = await registry.ssrLoadModule('/src/marketing/journeyPages.ts');
-  expectedPaths = ['/', ...SEARCH_PAGES.map(page => page.path), ...JOURNEY_PAGES.map(page => page.path)];
+  const { LEGAL_ROUTES } = await registry.ssrLoadModule('/src/shared/legal/routes.ts');
+  approved = await publishedLegalPages(LEGAL_ROUTES);
+  expectedPaths = [...approved.map(page => page.path), '/', ...SEARCH_PAGES.map(page => page.path), ...JOURNEY_PAGES.map(page => page.path)];
 } finally { await registry.close(); }
 assert.deepEqual(urls.map(url => url.pathname).sort(), expectedPaths.sort(), 'Sitemap must cover every registered public page exactly once');
 for (const path of ['/solutions/','/website-builder/','/invitations-online/','/certificates-with-qr/','/qr-menu/', '/qr-business-cards/', '/product-labels/', '/price-tags-with-reviews/', '/property-cards/', '/travel-itineraries/']) {
@@ -26,7 +29,13 @@ const titles = new Set(),
 for (const url of urls) {
   assert.equal(url.origin, 'https://www.codoc.site');
   const html = await readFile(new URL(`${url.pathname.slice(1)}index.html`, root), 'utf8');
-  assert.match(html, /<html lang="ru">/);
+  const release = approved.find(page => page.path === url.pathname);
+  assert.ok(html.includes(`<html lang="${release?.document.version.locale ?? 'ru'}">`));
+  if (release) {
+    for (const [locale, path] of Object.entries(release.alternatives))
+      assert.ok(html.includes(`hreflang="${locale}" href="${new URL(path, url.origin).href}"`));
+    assert.ok(html.includes(release.document.version.contentHash));
+  }
   assert.equal(
     (html.match(/<h1(?:\s|>)/g) ?? []).length,
     1,

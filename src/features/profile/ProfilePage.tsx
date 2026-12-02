@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AccountLegal } from '@/shared/legal/AccountLegal';
 import { authStore } from '@/auth/store';
 import { t } from '@/shared/i18n';
 import '../templates/ui/template-journey.css';
@@ -134,6 +135,7 @@ export function ProfilePage() {
           </button>
         </form>
       )}
+      <AccountLegal />
     </main>
   );
 }

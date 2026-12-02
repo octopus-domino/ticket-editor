@@ -24,6 +24,10 @@ const WorkflowRunner = lazy(() => import('./features/workflows/WorkflowRunner'))
 const VisitCheckPage = lazy(() => import('./features/workflows/VisitCheckPage'));
 import { SearchLandingPage, NotFoundPage } from './marketing/SearchLandingPage';
 import { SEARCH_PAGES } from './marketing/searchPages';
+import { GuestAuthorDialog } from '@/shared/legal/GuestAuthorDialog';
+import { LEGAL_ROUTES } from '@/shared/legal/routes';
+
+const LegalPage = lazy(() => import('@/shared/legal/LegalPage').then(module => ({ default: module.LegalPage })));
 
 const WorkspaceRuntime = lazy(() =>
   import('./workspace/components/WorkspaceRuntime').then((m) => ({ default: m.WorkspaceRuntime })),
@@ -74,6 +78,7 @@ const App: React.FC = () => {
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <RouteMetadata />
+      <GuestAuthorDialog />
       {offline && <div className="offline-banner">{__tr("⚠️ Бэкенд недоступен. Локальный режим.")}</div>}
       <div className="app-root" style={{ height: offline ? 'calc(100vh - 37px)' : '100vh' }}>
         <Suspense
@@ -99,6 +104,10 @@ const App: React.FC = () => {
             {SEARCH_PAGES.map((page) => (
               <Route key={page.path} path={page.path} element={<SearchLandingPage />} />
             ))}
+                        {LEGAL_ROUTES.flatMap(route => [
+              <Route key={route.path} path={route.path} element={<LegalPage route={route} />} />,
+              <Route key={route.path + ':locale'} path={route.path + ':locale'} element={<LegalPage route={route} />} />,
+            ])}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/learn" element={<LearningPage />} />
             <Route path="/stamp-editor" element={<StampStudioPage />} />

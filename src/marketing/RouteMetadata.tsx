@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { trackPage } from '@/shared/analytics/metrika';
 import { getPageMetadata, SITE_URL, structuredData } from './seo';
+import { staticLegalDocument } from '@/shared/legal/StaticLegalDocument';
 
 function setMeta(attribute: 'name' | 'property', key: string, content: string) {
   let element = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -16,6 +17,11 @@ function setMeta(attribute: 'name' | 'property', key: string, content: string) {
 export function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
+    const published = staticLegalDocument(pathname);
+    if (published && !window.location.search) {
+      trackPage(pathname);
+      return;
+    }
     const meta = getPageMetadata(pathname);
     document.title = meta.title;
     setMeta('name', 'description', meta.description);

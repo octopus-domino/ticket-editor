@@ -1,5 +1,8 @@
+import { LegalLinks } from '@/shared/legal/LegalLinks';
+import { useLegalLinks } from '@/shared/legal/hooks';
+import { useLegalCopy } from '@/shared/legal/copy';
 import { t as __tr } from '@/shared/i18n';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '@/shared/store/store';
 import { authStore } from '@/auth/store';
 import { reachGoal } from '@/shared/analytics/metrika';
@@ -13,6 +16,9 @@ import { JourneyDiscovery } from './JourneyDiscovery';
 import { ReadySolutionsMenu } from './ReadySolutionsMenu';
 
 export function LandingPage() {
+  const navigate = useNavigate();
+  const legalVisible = useLegalLinks();
+  const legalCopy = useLegalCopy();
   const user = useStore(authStore, (s) => s.user);
   const offline = useStore(authStore, (s) => s.offline);
   const startHref = offline
@@ -75,7 +81,7 @@ export function LandingPage() {
             </div>
             <p className="codoc-micro">{__tr('Визуальный редактор · Свои данные · PDF и SVG')}</p>
             <p className="codoc-micro">
-              {__tr(
+              {legalVisible ? legalCopy['Use CoDoc'] : __tr(
                 'Free to use. Guest work stays in this browser tab session and is never saved to the server.',
               )}
             </p>
@@ -84,7 +90,7 @@ export function LandingPage() {
               className="codoc-button"
               onClick={() => {
                 authStore.enterGuest();
-                window.location.assign('/app');
+                navigate('/app');
               }}
             >
               {__tr('Continue without registration')}
@@ -372,6 +378,7 @@ export function LandingPage() {
             </Link>
           ))}
         </nav>
+        <LegalLinks />
         <FeedbackWidget surface="landing" />
         <a href="#main-content">{__tr('Наверх ↑')}</a>
         <small>© {new Date().getFullYear()} CoDoc</small>

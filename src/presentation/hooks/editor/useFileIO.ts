@@ -17,6 +17,8 @@ import { CONFIG } from '@/shared/config';
 import { toast } from '@/presentation/components/toast';
 import { importElements } from '@/application/use-cases/importElements';
 import { measureEditorExport } from '@/shared/analytics/GenerationMetrics';
+import { isGuest } from '@/shared/session/guest';
+import { permitGuestAuthorAction } from '@/shared/session/guestAuthorGuard';
 import { modelStore } from '@/features/data-models/state/ModelStore';
 import { materializeSlide } from '@/lib/materialize';
 import { loadBackground } from '@/shared/backgrounds/loadBackground';
@@ -95,7 +97,7 @@ export function useFileIO() {
       'application/json',
     );
     try {
-      localStorage.removeItem('ticket-editor:autosave');
+      if (!isGuest()) localStorage.removeItem('ticket-editor:autosave');
     } catch {
       /* ignore */
     }
@@ -118,6 +120,7 @@ export function useFileIO() {
       try {
         const text = await readFileAsText(file);
         const parsed = JSON.parse(text);
+        if (isGuest() && !await permitGuestAuthorAction(true)) return;
 
         const state = docStore.getState();
         const active = state.slides.find((slide) => slide.id === state.activeId);

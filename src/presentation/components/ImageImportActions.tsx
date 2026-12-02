@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Slide } from '@/shared/types';
 import { t } from '@/shared/i18n';
+import { isGuest } from '@/shared/session/guest';
+import { permitGuestAuthorAction } from '@/shared/session/guestAuthorGuard';
+import { toast } from './toast';
 import { resolveBindings } from '@/features/bindings/domain/BindingResolver';
 import { ImageTemplateImport } from '@/features/image-template/ui/ImageTemplateImport';
 import { useDocumentStore, useSelectionStore } from '../providers/EditorProvider';
@@ -42,9 +45,16 @@ export function ImageImportActions() {
     close();
   }
 
+  async function toggle() {
+    if (open) { close(); return; }
+    try {
+      if (!isGuest() || await permitGuestAuthorAction(true)) setOpen(true);
+    } catch { toast.error(t('Action unavailable')); }
+  }
+
   return (
     <>
-      <button type="button" className="toolbar-btn" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <button type="button" className="toolbar-btn" aria-expanded={open} onClick={() => void toggle()}>
         {t('Import image or PDF')}
       </button>
       {open && createPortal(

@@ -5,6 +5,8 @@ import type { Slide } from '@/shared/types';
 import { downloadFile } from '@/shared/files/download';
 import { resolveBindings } from '@/features/bindings/domain/BindingResolver';
 import { t } from '@/shared/i18n';
+import { isGuest } from '@/shared/session/guest';
+import { permitGuestAuthorAction } from '@/shared/session/guestAuthorGuard';
 
 export function PowerPointActions() {
   const store = useDocumentStore();
@@ -27,8 +29,8 @@ export function PowerPointActions() {
       setBusy(false);
     }
   }
-  function apply(replace: boolean) {
-    if (!imported) return;
+  async function apply(replace: boolean) {
+    if (!imported || (isGuest() && !await permitGuestAuthorAction(true))) return;
     store.commit((draft) => {
       draft.slides = replace ? imported : [...draft.slides, ...imported];
       draft.activeId = imported[0].id;
@@ -119,10 +121,10 @@ export function PowerPointActions() {
               <p>
                 {t('Imported slides')}: {imported.length}
               </p>
-              <button type="button" className="toolbar-btn" onClick={() => apply(false)}>
+              <button type="button" className="toolbar-btn" disabled={busy} onClick={() => void run(() => apply(false))}>
                 {t('Add slides')}
               </button>
-              <button type="button" className="toolbar-btn" onClick={() => apply(true)}>
+              <button type="button" className="toolbar-btn" disabled={busy} onClick={() => void run(() => apply(true))}>
                 {t('Replace all slides')}
               </button>
             </>

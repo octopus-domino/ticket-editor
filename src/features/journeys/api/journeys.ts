@@ -2,6 +2,8 @@ import { publicFetch } from './publicFetch';
 import { journeyError } from './errorMessage';
 import { API_BASE, authFetch } from '@/shared/api/client';
 import { getHttpSession } from '@/shared/api/session';
+import { guestRead, guestRemove } from '@/shared/session/guest';
+import { permitGuestAuthorAction } from '@/shared/session/guestAuthorGuard';
 import { normalizedProposalData } from '../domain/proposal';
 import type {
   CreatedJourney,
@@ -12,20 +14,45 @@ import type {
   JourneyBatch,
   JourneyStatus,
 } from '../domain/definitions';
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+const anonymousAuthorPosts = new Set([
+  '/api/journeys', '/api/journey-sites', '/api/journeys/media', '/api/journeys/media/background',
+  '/api/journeys/routes', '/api/journeys/poetry',
+]);
+
+async function request<T>(path: string, init: RequestInit = {}, restoresPublication = false): Promise<T> {
   const publicService = path === '/api/routing/v1/road' || path.startsWith('/api/walks/v1/');
   const authenticated = !publicService && (path.startsWith('/api/publications') || !!getHttpSession().token());
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (publicService) headers.delete('Authorization');
-  const response = await (authenticated ? authFetch : publicFetch)(
-    authenticated ? path : `${API_BASE}${path}`,
-    {
-      ...init,
-      ...(publicService ? { credentials: 'omit' } : {}),
-      headers,
-    },
-  );
+  const pathname = path.split('?', 1)[0];
+  const anonymousAuthor = !authenticated && (restoresPublication ||
+    (init.method === 'POST' && (anonymousAuthorPosts.has(pathname) ||
+      /^\/api\/journeys\/[^/]+\/album\/invitation$/u.test(pathname))) ||
+    (init.method === 'PUT' && (/^\/api\/(?:journeys|journey-sites)\/[^/]+$/u.test(pathname) ||
+      /^\/api\/journeys\/[^/]+\/album\/order$/u.test(pathname))));
+  if (anonymousAuthor && !await permitGuestAuthorAction()) throw new Error(journeyError(409));
+  const send = () => {
+    const proof = anonymousAuthor && guestRead('legal-proof');
+    if (proof) headers.set('X-CoDoc-Guest-Legal', proof);
+    else if (anonymousAuthor) headers.delete('X-CoDoc-Guest-Legal');
+    return (authenticated ? authFetch : publicFetch)(
+      authenticated ? path : `${API_BASE}${path}`,
+      {
+        ...init,
+        ...(publicService ? { credentials: 'omit' } : {}),
+        headers,
+      },
+    );
+  };
+  let response = await send();
+  if (anonymousAuthor && (response.status === 400 || response.status === 409)) {
+    const failure = await response.clone().json().catch(() => undefined);
+    if (failure?.code === 'LEGAL_VERSION_CHANGED' || failure?.code === 'LEGAL_ACCEPTANCE_REQUIRED') {
+      guestRemove('legal-proof');
+      if (await permitGuestAuthorAction() && guestRead('legal-proof')) response = await send();
+    }
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     const code = typeof body.details === 'string' && body.details.startsWith('journey.') ? body.details : body.error;
@@ -54,7 +81,7 @@ export const journeyApi = {
   changeStatus: (id: string, key: string, action: 'REVOKE' | 'RESTORE' | 'RESET_USAGE') =>
     request<JourneyStatus>(`/api/${key ? 'journeys' : 'publications'}/${encodeURIComponent(id)}/status`, {
       method: 'POST', headers: { 'X-Management-Key': key }, body: JSON.stringify({ action }),
-    }),
+    }, action === 'RESTORE'),
   consume: (id: string, key: string) =>
     request<JourneyStatus>(
       `/api/${key ? 'journeys' : 'publications'}/${encodeURIComponent(id)}/consume`,

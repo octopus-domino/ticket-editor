@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build && node scripts/prerender.mjs && npm run check:seo",
+    "build": "npm run typecheck && vite build && node scripts/prerender.mjs && npm run check:seo && node scripts/check-legal.mjs --dist",
+    "check:legal": "node scripts/check-legal.mjs && node --test tests/scripts/legal-release.test.mjs",
     "check:seo": "node scripts/check-seo.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -15,7 +16,7 @@
     "lint:strict": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "check:arch": "depcruise --config .dependency-cruiser.cjs src",
-    "check": "npm run typecheck && npm run typecheck:test && npm run typecheck:e2e && npm run lint && npm run check:arch && npm run check:locales",
+    "check": "npm run typecheck && npm run typecheck:test && npm run typecheck:e2e && npm run lint && npm run check:arch && npm run check:locales && npm run check:legal",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

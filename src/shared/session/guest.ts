@@ -6,6 +6,11 @@ try {
   /* optional storage */
 }
 const memory = new Map<string, string>();
+const legalListeners = new Set<() => void>();
+export function subscribeGuestLegal(listener: () => void) {
+  legalListeners.add(listener);
+  return () => { legalListeners.delete(listener); };
+}
 export function isGuest() {
   return active;
 }
@@ -41,6 +46,7 @@ export function guestWrite(key: string, value: string) {
   } catch {
     /* Keep the current session available even if browser storage is full. */
   }
+  if (key === 'legal-proof') legalListeners.forEach(listener => listener());
 }
 export function guestRemove(key: string) {
   memory.delete(key);
@@ -49,4 +55,5 @@ export function guestRemove(key: string) {
   } catch {
     /* optional storage */
   }
+  if (key === 'legal-proof') legalListeners.forEach(listener => listener());
 }

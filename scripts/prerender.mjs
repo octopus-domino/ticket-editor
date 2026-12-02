@@ -3,6 +3,8 @@ import { createServer } from 'vite';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server.js';
+import { Link } from 'react-router-dom';
+import { publishedLegalPages } from './legal-release.mjs';
 
 // The same component supplies both crawlable HTML and the interactive landing.
 // No browser, backend or additional SSR service is needed at deployment time.
@@ -30,13 +32,24 @@ try {
     /<meta name="robots" content="[^"]*"\s*\/>/,
     '<meta name="robots" content="noindex, follow" />',
   ));
+  const { LEGAL_ROUTES } = await vite.ssrLoadModule('/src/shared/legal/routes.ts');
+  const { LegalMarkdown } = await vite.ssrLoadModule('/src/shared/legal/LegalMarkdown.tsx');
+  const legal = await publishedLegalPages(LEGAL_ROUTES);
+  const element = React.createElement;
   const pages = [
+    ...legal.map(page => ({
+      path: page.path,
+      legal: page,
+      Component: () => element('main', { className: 'legal-page' },
+        element(Link, { to: '/' }, 'CoDoc'),
+        element('article', { lang: page.document.version.locale }, element(LegalMarkdown, { text: page.document.content }))),
+    })),
     { path: '/', Component: LandingPage },
     ...SEARCH_PAGES.map((page) => ({ path: page.path, Component: SearchLandingPage })),
     ...JOURNEY_PAGES.map(page => ({path:page.path,Component:JourneyMarketingPage})),
     { path: '/404/', Component: NotFoundPage },
   ];
-  for (const { path, Component } of pages) {
+  for (const { path, Component, legal: release } of pages) {
     const markup = renderToString(
       React.createElement(
         StaticRouter,
@@ -44,13 +57,21 @@ try {
         React.createElement(Component),
       ),
     );
-    const head = renderSeoHead(getPageMetadata(path));
+    const metadata = release
+      ? { path, title: release.title, description: release.description, index: true }
+      : getPageMetadata(path);
+    const head = renderSeoHead(metadata) + (release ? '\n' + Object.entries(release.alternatives)
+      .map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${SITE_URL}${href}" />`).join('\n') : '');
+    const serialized = release ? JSON.stringify(release.document).replace(/</gu, '\\u003c') : '';
+    const runtimeDocument = release
+      ? `<script type="application/json" id="codoc-approved-legal" data-path="${path}">${serialized}</script>` : '';
     const html = template
       .replace(
         /<!-- codoc-seo:start -->[\s\S]*?<!-- codoc-seo:end -->/,
-        `<!-- codoc-seo:start -->\n${head}\n<!-- codoc-seo:end -->`,
+        () => `<!-- codoc-seo:start -->\n${head}\n<!-- codoc-seo:end -->`,
       )
-      .replace('<div id="root"></div>', `<div id="root">${markup}</div>`);
+      .replace('<div id="root"></div>', () => `<div id="root">${markup}</div>${runtimeDocument}`)
+      .replace('<html lang="ru">', `<html lang="${release?.document.version.locale ?? 'ru'}">`);
     const directory = new URL(path === '/404/' ? '../dist/' : `../dist${path}`, import.meta.url);
     await mkdir(directory, { recursive: true });
     await writeFile(new URL(path === '/404/' ? '404.html' : 'index.html', directory), html);

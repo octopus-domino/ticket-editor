@@ -6,7 +6,16 @@ import { authApi } from './api';
 import './auth.css';
 import { consumeOAuthDestination } from './useAuthDestination';
 
+import { OAuthConsentPage } from './OAuthConsentPage';
+import { AGE_PREVIEW } from './RegistrationAgeFields';
+
 export const OAuth2RedirectPage: React.FC = () => {
+  const [params] = useSearchParams();
+  if (AGE_PREVIEW && params.get('age-preview') === '1') return <OAuthConsentPage agePreview />;
+  return params.get('legal') === '1' ? <OAuthConsentPage /> : <ExistingOAuthCallback />;
+};
+
+const ExistingOAuthCallback: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);

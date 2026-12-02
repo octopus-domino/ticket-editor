@@ -1,3 +1,4 @@
+import { LegalLinks } from '@/shared/legal/LegalLinks';
 import { t as __tr } from '@/shared/i18n';
 import { Link, useLocation } from 'react-router-dom';
 import { useStore } from '@/shared/store/store';
@@ -129,6 +130,7 @@ export function SearchLandingPage() {
           CoDoc.
         </Link>
         <span>{__tr("Редактор шаблонов и генератор PDF онлайн")}</span>
+        <LegalLinks />
         <FeedbackWidget surface="landing" />
       </footer>
     </div>

@@ -1,3 +1,4 @@
+import { LegalLinks } from '@/shared/legal/LegalLinks';
 import { Link, useLocation } from 'react-router-dom';
 import { t } from '@/shared/i18n';
 import { LanguageSwitcher } from '@/shared/i18n/LanguageSwitcher';
@@ -29,6 +30,6 @@ export function JourneyMarketingPage() {
       <section className="codoc-container discovery-details"><h2>{t('Questions before you start')}</h2>
         {JOURNEY_FAQ.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
       </section>
-    </main><footer className="codoc-container discovery-footer"><Link to="/">CoDoc</Link><Link to="/solutions/">{t('Ready-to-use services')}</Link><Link to="/sites/new">{t('Website builder')}</Link><Link to="/app">{t('Workspace')}</Link></footer>
+    </main><footer className="codoc-container discovery-footer"><Link to="/">CoDoc</Link><Link to="/solutions/">{t('Ready-to-use services')}</Link><Link to="/sites/new">{t('Website builder')}</Link><Link to="/app">{t('Workspace')}</Link><LegalLinks /></footer>
   </div>;
 }
